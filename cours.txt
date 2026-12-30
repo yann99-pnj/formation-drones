@@ -1,0 +1,327 @@
+@part Voler | D'où vient la poussée, et ce qu'elle coûte.
+# drone | Le drone | Une machine instable par nature
+lead: Un avion planche si on lâche les commandes. Un quadrirotor, lui, se retourne et tombe. Il ne vole que grâce à son calculateur.
+but: Comprendre comment quatre hélices donnent tous les mouvements.
+prep: Rien.
+@sim hero
+Quatre moteurs, quatre ordres : monter, pencher à droite, pencher en avant, tourner. **Pour avancer, un drone se penche** : une partie de la poussée tire alors vers l'avant.
+## Pourquoi deux sens de rotation ?
+Une hélice qui tourne dans un sens pousse le drone à tourner dans l'autre. Deux et deux s'annulent. Pour pivoter, on accélère une paire et l'on ralentit l'autre : la poussée totale ne change pas.
+@table Type | Avantage | Limite
+Quadrirotor | Simple, vol sur place | Un moteur en panne, et il tombe
+Hexa, octorotor | Survit à une panne | Plus lourd, plus cher
+Aile fixe | Des heures de vol, grandes surfaces | Il faut de la place pour se poser
+Aile à décollage vertical | Les deux | Compliqué
+@end
+## Quatre commandes, six mouvements
+Un quadrirotor a six degrés de liberté et quatre moteurs. Il est **sous-actionné** : impossible d'avancer sans se pencher. La caméra a donc besoin d'une nacelle pour rester droite.
+> **Sécurité, dès maintenant.** Une hélice coupe un doigt. Tout essai de moteur se fait **hélices démontées**. Une batterie au lithium percée ou mal chargée prend feu, et ce feu ne s'étouffe pas.
+? Comment un quadrirotor freine-t-il ? | Il se penche en arrière.
+? Il s'incline de 30° en gardant son altitude. Poussée à fournir ? | $mg/\cos 30° = 1{,}15\,mg$.
+# poussee | La poussée | Brasser beaucoup d'air, doucement
+lead: Deux façons de pousser : beaucoup d'air lentement, ou peu d'air très vite. La première coûte deux fois moins cher.
+but: Calculer poussée et puissance d'une hélice.
+prep: Puissance et énergie.
+= T = C_T\,\rho\,n^2 D^4 \qquad P = C_P\,\rho\,n^3 D^5
+$n$ en tours par **seconde**, $D$ en mètres. Le minimum que la physique autorise pour voler sur place :
+= P_{min} = \frac{T^{3/2}}{\sqrt{2\rho A}} \qquad A = \frac{\pi D^2}{4}
+@code 01_poussee.py
+Passer de 5 à 13 pouces divise la puissance par **2,6**, à poids égal. Voilà pourquoi un drone de course hurle et ne vole que cinq minutes, alors qu'un drone d'inspection a de grandes hélices lentes.
+Alors, pourquoi pas des hélices géantes ? Elles sont lourdes à accélérer. Le drone répond moins vite, et la stabilisation en souffre.
+> En altitude ou par forte chaleur, l'air est plus léger. À 3000 m, prévois 16 % de puissance en plus, et moins de réserve.
+? Deux fois plus de poussée : la vitesse de rotation est multipliée par ? | $\sqrt2 = 1{,}41$. Et la puissance par $2^{1{,}5} = 2{,}8$.
+? Une hélice « 10x4,5 » : que veulent dire ces nombres ? | 10 pouces de diamètre, 4,5 pouces de pas : l'avance théorique en un tour.
+# energie | L'énergie | Le piège de la grosse batterie
+lead: Plus de batterie, donc plus longtemps ? Oui, puis non. Au-delà d'un certain poids, chaque gramme ajouté raccourcit le vol.
+but: Estimer une autonomie et lire une étiquette de batterie.
+prep: La poussée.
+@sim autonomie
+@code 02_autonomie.py
+De 100 à 400 g, la durée triple presque. De 800 g à 1,5 kg, on ne gagne que 4 minutes. Le maximum théorique tombe quand la batterie pèse **deux fois le reste**. En pratique, on s'arrête bien avant : le drone deviendrait lourd et lent.
+## Lire « 4S 5000 mAh 45C »
+@table Mention | Sens
+4S | 4 éléments en série : 14,8 V en moyenne, 16,8 V pleine
+5000 mAh | 5 A pendant une heure : 74 Wh
+45C | Courant maximal annoncé : 45 × 5 = 225 A. Reste prudent, divise par deux
+@end
+@table Tension par élément | État
+4,20 V | Pleine, jamais plus
+3,80 V | Stockage
+3,50 V en vol | Il faut se poser
+Sous 3,0 V | Abîmée
+@end
+> **Règles de vie** : charge avec un chargeur d'équilibrage, sur une surface qui ne brûle pas, et sans quitter la pièce. Une batterie gonflée ne se recharge plus : apporte-la à la collecte.
+? Batterie 6S 10 Ah, vol à 450 W, 80 % utilisables. Durée ? | $22{,}2\times10\times0{,}8 = 178$ Wh. $178/450 = 24$ min.
+? La tension chute de 2 V quand on accélère. Pourquoi ? | La résistance interne : $U = E - RI$. Une batterie vieille ou froide chute davantage.
+# propulsion | La propulsion | Moteur, variateur, hélice
+lead: Le bon moteur avec la mauvaise hélice grille en trente secondes. Les trois pièces se choisissent ensemble.
+but: Associer moteur, hélice, variateur et batterie.
+prep: L'énergie.
+Le moteur est un synchrone à aimants, sans balais. Le **variateur** (ESC) lit la tension induite pour deviner la position du rotor, et alimente les bonnes bobines.
+= n_{vide} = KV \times U \qquad C = \frac{9{,}55}{KV}\,I
+@table Hélice | KV habituel | Batterie
+5 pouces, course | 1700 à 2700 | 4S à 6S
+10 pouces | 800 à 1000 | 3S à 4S
+15 pouces | 300 à 400 | 6S
+@end
+**Grande hélice, petit KV.** Une grande hélice sur un moteur à grand KV demande un couple énorme, donc un courant énorme.
+## Le rapport poussée sur poids
+@table Rapport | Usage
+Moins de 1,5 | Dangereux : aucune réserve
+2 | Prise de vue, cartographie
+3 à 4 | Agile, vent fort
+Plus de 8 | Course
+@end
+Un drone équilibré vole sur place vers **la moitié des gaz**.
+## Parler au variateur
+PWM à 50 Hz autrefois, puis des protocoles numériques comme **DShot** : plus rapides, protégés par une somme de contrôle, et capables de renvoyer la vitesse du moteur.
+? Moteur 920 KV en 4S, vitesse à vide ? | $920\times14{,}8 = 13\,600$ tr/min. Avec l'hélice, 60 à 75 % de cette valeur.
+? Drone de 1,5 kg, rapport 2. Poussée maximale par moteur ? | $1{,}5\times2/4 = 0{,}75$ kg, soit 7,4 N.
+@part Tenir en l'air | Mesurer, estimer, corriger.
+# melange | Le mélangeur | Quatre ordres, quatre moteurs
+lead: Le pilote automatique pense en roulis, tangage, lacet et poussée. Les moteurs ne connaissent que leur vitesse. Une petite matrice fait la traduction.
+but: Écrire la matrice de mélange et gérer la saturation.
+prep: Le drone. Les matrices.
+= \begin{pmatrix} T\\ \tau_x\\ \tau_y\\ \tau_z\end{pmatrix} = \begin{pmatrix} 1&1&1&1\\ -l&l&l&-l\\ -l&l&-l&l\\ k&k&-k&-k\end{pmatrix}\begin{pmatrix} f_1\\ f_2\\ f_3\\ f_4\end{pmatrix}
+On inverse cette matrice une fois pour toutes. $k$, le rapport entre couple et poussée, est tout petit : le lacet a **dix fois moins d'autorité** que le roulis.
+@code 03_melange.py
+## Quand un moteur sature
+La demande dépasse ce que les moteurs savent faire. Couper bêtement à la limite donne n'importe quoi : ici, seulement 66 % du roulis demandé, et le drone part de travers.
+**On choisit donc quoi sacrifier** : le lacet d'abord, la poussée ensuite, jamais le roulis ni le tangage. Perdre un peu d'altitude n'est pas grave. Perdre l'horizontale, si.
+? Pour rouler à droite, quels moteurs accélèrent ? | Les deux de **gauche**.
+? Pourquoi un drone tourne-t-il lentement en lacet ? | Le couple vient de la traînée des hélices, bien plus faible que leur poussée au bout d'un bras de levier.
+# modele | Le modèle de vol | Les équations du mouvement
+lead: Treize nombres décrivent un drone à chaque instant. Le reste est du Newton.
+but: Écrire un modèle à six degrés de liberté.
+prep: Le mélangeur, les rotations.
+= m\,\dot v = R(q)\begin{pmatrix}0\\0\\T\end{pmatrix} - m\begin{pmatrix}0\\0\\g\end{pmatrix} - F_{air}
+= J\,\dot\omega = \tau - \omega\times J\omega \qquad \dot q = \tfrac12\, q\otimes\omega
+@table Grandeur | Nombres | Repère
+Position, vitesse | 3 + 3 | Le sol
+Orientation (quaternion) | 4 | Du drone vers le sol
+Vitesse de rotation | 3 | Le drone, comme le gyroscope
+@end
+Le terme $\omega\times J\omega$ est l'effet gyroscopique. Le **quaternion** évite le blocage à 90° de tangage. On le ramène à la longueur 1 après chaque pas de calcul.
+## Une chaîne d'intégrations
+@flow Moteurs::30 ms de retard | Couple::vers accélération angulaire | Vitesse de rotation::intégrer | Inclinaison::intégrer | Vitesse::intégrer | Position::intégrer
+**Quatre intégrations** entre l'hélice et la position. Un seul régulateur ne peut pas maîtriser cela. D'où la cascade, dans deux leçons.
+> **Les repères piègent tout le monde.** L'aviation, et PX4, utilisent nord, est, **bas**. ROS 2 utilise est, nord, **haut**. Une altitude de 10 m devient −10. Vérifie toujours, avant le premier vol.
+? Incliné de 10° sans vent, vitesse finale si la traînée vaut $0{,}3\,v$ (N), $m = 1{,}2$ kg ? | $mg\tan10° = 2{,}08$ N, donc 6,9 m/s.
+? Pourquoi 13 nombres et non 12 ? | Le quaternion en utilise 4 pour 3 libertés, avec la contrainte de longueur 1.
+# capteurs | Les capteurs | Où est le bas ?
+lead: Les yeux fermés, dans un train qui freine, tu crois pencher. L'accéléromètre fait la même erreur. Aucun capteur ne dit toute la vérité.
+but: Connaître les défauts de chaque capteur et les combiner.
+prep: Le modèle de vol.
+@table Capteur | Donne | Défaut
+Gyroscope | Vitesse de rotation, 1000 à 8000 fois par seconde | Dérive
+Accéléromètre | Pesanteur **et** accélérations | Vibrations, virages
+Magnétomètre | Le nord | Faussé par les courants et le métal
+Baromètre | Altitude relative, à 10 cm près | Vent, souffle des hélices
+GNSS | Position à 1 ou 2 m, vitesse | Lent, muet en intérieur
+GNSS RTK | Position à 2 cm | Il faut une station de référence
+Flux optique et télémètre | Vitesse près du sol | Lumière, sol uni
+@end
+@sim attitude
+## Le filtre complémentaire
+Le gyroscope est bon à **court terme**, l'accéléromètre à **long terme**. On prend le meilleur des deux :
+= \hat\theta = \alpha\,(\hat\theta + \omega\,dt) + (1-\alpha)\,\theta_{acc} \qquad \alpha = \frac{\tau}{\tau + dt}
+@code 04_attitude.py
+Le gyroscope seul se trompe de **90° en une minute**. Le filtre descend sous un degré.
+Mais pendant une accélération de 3 m/s², il croit pencher de 15° : l'accéléromètre ment, et le filtre finit par le croire. Avec $\tau = 10$ s, il résiste, mais met longtemps à corriger la dérive.
+Un **filtre de Kalman étendu** règle ce dilemme : il estime aussi la dérive du gyroscope, et compare avec le GNSS pour savoir quand le drone accélère. C'est ce que font PX4 et ArduPilot. Tout est expliqué dans la formation Navigation.
+? Le magnétomètre est placé contre les fils des moteurs. Conséquence ? | Le cap change avec les gaz : le drone décrit des cercles au lieu de rester sur place. On l'éloigne, souvent sur un petit mât.
+? Pourquoi poser la carte de vol sur de la mousse ? | Pour filtrer les vibrations, qui trompent l'accéléromètre.
+# commande | La cascade | Quatre boucles l'une dans l'autre
+lead: « Va là-bas. » Pour y aller, il faut une vitesse. Pour cette vitesse, une inclinaison. Pour cette inclinaison, une rotation. Pour cette rotation, un couple.
+but: Régler les boucles dans le bon ordre.
+prep: Les capteurs. Le module Théorie de commande.
+@flow Position::vers vitesse voulue, 50 Hz | Vitesse::vers inclinaison voulue, 50 Hz | Inclinaison::vers rotation voulue, 250 à 500 Hz | Rotation::vers couple, 500 Hz à 8 kHz
+**Chaque boucle est trois à cinq fois plus rapide que celle qui la commande.** Sinon, elles se battent.
+@sim boucle
+Augmente $P$ jusqu'à l'oscillation, puis ajoute du $D$. Augmente ensuite le retard des moteurs, et vois tout s'écrouler.
+## Régler un vrai drone
+- **Toujours de l'intérieur vers l'extérieur** : rotation, inclinaison, vitesse, position.
+- $P$ : monter jusqu'à une vibration rapide, puis redescendre d'un tiers.
+- $D$ : juste assez pour amortir. Il amplifie le bruit et **chauffe les moteurs** : touche-les après une minute de vol.
+- $I$ : tenir l'angle malgré un vent constant ou un centre de gravité décalé.
+> L'intégrale doit être bloquée au sol. Sinon elle se charge pendant que le drone attend, et le retourne au décollage. C'est un accident classique.
+? Le drone tient bien son angle, mais oscille lentement autour du point voulu. Quelle boucle ? | La position ou la vitesse, pas la rotation.
+? Pourquoi limiter l'inclinaison demandée à 30 ou 35° ? | Au-delà, il faut beaucoup plus de poussée pour garder l'altitude, et la réserve disparaît.
+@part En mission | Communiquer, automatiser, respecter les règles.
+# liaison | La liaison | Radio, télémétrie, MAVLink
+lead: Doubler la distance divise le signal par quatre. Et un jour, il y aura un arbre, une colline ou une antenne mal orientée.
+but: Faire un bilan de liaison et lire une trame MAVLink.
+prep: Les décibels.
+= P_{reçue} = P_{émise} + G - 20\log_{10}\!\left(\frac{4\pi d f}{c}\right)
+@table Lien | Fréquence habituelle | Priorité
+Télécommande | 2,4 GHz, 868 ou 915 MHz | **La première** : ne jamais la perdre
+Télémétrie | 433, 868 ou 915 MHz | État, batterie, position
+Vidéo | 5,8 GHz | Beaucoup de débit, courte portée
+@end
+@code 05_liaison.py
+Ces portées sont **théoriques**, en espace libre. Le sol, les arbres et les autres appareils en mangent une grande partie. Garde 12 à 20 dB de marge.
+## MAVLink
+C'est la langue commune des autopilotes. Chaque message a un numéro, un expéditeur, une somme de contrôle. `HEARTBEAT`, envoyé chaque seconde, dit simplement « je suis là, dans tel mode ». S'il s'arrête, l'autre côté sait que le lien est coupé.
+## Quand le lien se coupe
+@table Situation | Réaction programmée
+Télécommande perdue | Attendre, puis revenir au départ
+Batterie faible | Revenir ; très faible : se poser sur place
+GNSS perdu | Tenir l'altitude, passer en manuel ou se poser
+Sortie de la zone autorisée | Revenir ou s'arrêter
+@end
+> **Teste chaque réaction au sol, hélices démontées**, avant le premier vol. Et règle l'altitude de retour au-dessus du plus haut obstacle.
+? 20 dBm font combien de milliwatts ? | 100 mW.
+? La vidéo à 5,8 GHz porte à 1 km. Et avec 6 dB de gain en plus ? | Le double : 2 km.
+# autopilote | Les autopilotes | PX4, ArduPilot et les autres
+lead: Personne n'écrit tout depuis zéro. Des milliers d'heures de vol sont déjà dans des logiciels libres. Il faut savoir choisir, simuler, puis ajouter sa part.
+but: Situer les autopilotes et préparer une mission depuis un ordinateur.
+prep: La cascade, la liaison.
+@table Logiciel | Fait pour
+PX4 | Recherche et industrie, lié de près à ROS 2
+ArduPilot | Presque tout ce qui vole, roule ou flotte
+Betaflight | Course et vol acrobatique
+@end
+@flow Station sol::QGroundControl, Mission Planner | Ordinateur embarqué::vision, décisions, ROS 2 | Autopilote::stabiliser, sécurité | Variateurs::les moteurs
+**Deux cerveaux séparés.** L'ordinateur embarqué, sous Linux, peut se bloquer : l'autopilote, en temps réel, tient l'air sans lui.
+@snippet Décoller et avancer, en Python avec MAVSDK
+import asyncio
+from mavsdk import System
+from mavsdk.offboard import PositionNedYaw
+
+async def vol():
+    drone = System(); await drone.connect("udpin://0.0.0.0:14540")      # simulateur PX4
+    async for s in drone.telemetry.health():
+        if s.is_global_position_ok and s.is_home_position_ok: break
+    await drone.action.arm(); await drone.action.takeoff(); await asyncio.sleep(8)
+    await drone.offboard.set_position_ned(PositionNedYaw(0, 0, -5, 0))  # z vers le BAS : -5 = 5 m de haut
+    await drone.offboard.start()
+    await drone.offboard.set_position_ned(PositionNedYaw(10, 0, -5, 0)); await asyncio.sleep(8)
+    await drone.offboard.stop(); await drone.action.return_to_launch()
+asyncio.run(vol())
+@end
+> Cet extrait n'a pas été exécuté ici : il demande le simulateur PX4. Lance-le **en simulation** d'abord, avec Gazebo, et vérifie les noms dans la documentation de ta version.
+## Le chemin prudent
+@flow 1. Simulation::le code entier, dans Gazebo | 2. Matériel sur table::hélices démontées | 3. Vol attaché ou en cage::à un mètre du sol | 4. Vol libre::zone vide, pilote prêt à reprendre
+? Pourquoi envoyer la consigne en continu en mode « offboard » ? | Si elle s'arrête, l'autopilote comprend que l'ordinateur est bloqué, et passe en mode de sécurité.
+? Qui doit pouvoir reprendre la main, à tout instant ? | Le pilote, avec sa télécommande, sans passer par ton programme.
+# regles | Les règles | Ce que la loi demande
+lead: Le même drone se vole librement ici, et se fait saisir à la douane là-bas. Avant d'acheter, avant de voyager, on se renseigne.
+but: Savoir quelles questions poser, et où.
+prep: Rien.
+> Cette page a été vérifiée le 30 décembre 2026. Les règles changent. **Seule l'autorité du pays fait foi**, pas ce cours.
+## Au Maroc
+L'importation d'un drone demande une **licence préalable**, depuis un arrêté de 2015 (n° 386-15). Cette licence ne donne pas le droit de voler : **chaque utilisation** demande une autorisation des autorités. Les petits drones de loisir sont concernés eux aussi. Un appareil arrivé sans licence risque la saisie.
+Pour un projet d'école, passe par ton établissement, avant tout achat. La simulation, elle, est libre.
+## Dans l'Union européenne
+La catégorie **ouverte** couvre les vols à faible risque : drone en vue directe, à **120 m** du sol au plus, moins de 25 kg, sans survol de rassemblements.
+@table Sous-catégorie | Idée
+A1 | Survol possible de personnes, jamais de foules. Drones très légers
+A2 | Près des personnes, avec une distance à garder
+A3 | Loin des personnes et des zones habitées
+@end
+Au-delà, la catégorie **spécifique** demande une étude de risque, et la catégorie **certifiée** ressemble à l'aviation. L'exploitant doit en général s'enregistrer, dès que le drone porte une caméra ou dépasse 250 g.
+## Partout
+- Jamais près d'un aérodrome, d'un site sensible ou d'un incendie.
+- Filmer quelqu'un touche à sa vie privée, même depuis le ciel.
+- Une assurance de responsabilité civile qui couvre **vraiment** les drones.
+- Un journal de vol, et une liste de contrôle avant chaque décollage.
+? Ton drone de 249 g est-il libre partout ? | Non. Certains pays ne font aucune exception de poids.
+? Que faire avant un vol de projet ? | Demander l'autorisation écrite, vérifier la carte des zones, l'assurance et la météo, prévenir les personnes présentes.
+@part Projets | Dimensionner, stabiliser, cartographier.
+# projet1 | Dimensionner | Projet 1 : choisir chaque pièce
+lead: 300 g de charge, 20 minutes, une réserve de poussée. Trois cents combinaisons possibles. On les calcule toutes.
+but: Trouver un ensemble cohérent, et repérer les faux amis.
+prep: L'énergie, la propulsion.
+## Le calcul
+Pour chaque combinaison, le programme additionne les masses, trouve le régime de vol sur place, puis le courant et la tension. Il cherche ensuite la poussée maximale, limitée par la tension **ou** par le courant.
+@code projet1_dimensionner.py
+## Ce que montre l'essai
+- Les solutions les plus légères et la plus endurante sont **très différentes**. Le cahier des charges décide, pas la mode.
+- Le « piège » vole plus de vingt minutes sur le papier, mais n'a presque aucune réserve de poussée. **L'autonomie seule ne veut rien dire.**
+Le catalogue est réaliste mais inventé. Remplace-le par des fiches de fabricants : elles donnent la poussée mesurée pour chaque hélice, ce qui vaut mieux que toute formule.
+> Le calcul est fait pour le vol sur place, sans vent. Compte 20 % de moins en mission réelle.
+? Pourquoi la masse du châssis dépend-elle de l'hélice ? | Des hélices plus grandes demandent des bras plus longs.
+? À toi : ajoute un hexarotor. | Six moteurs, un bras plus long, et une nouvelle exigence : tenir avec cinq moteurs.
+# projet2 | Simulateur de vol | Projet 2 : stabiliser un drone
+lead: Un drone complet dans cent lignes de Python : physique, capteurs, moteurs lents, vent, et quatre boucles. Puis on casse tout, exprès.
+but: Écrire et éprouver un pilote automatique.
+prep: Le modèle de vol, la cascade.
+@code projet2_vol.py
+## Ce que montre l'essai
+Le drone fait un bond de 8 m, et tient avec 8 m/s de vent. L'intégrale de vitesse a appris l'inclinaison nécessaire pour résister.
+Regarde ensuite les dernières lignes :
+- **Boucle interne trop molle** : le drone se penche jusqu'à 75° et finit à plus d'un mètre du but.
+- **Moteurs trop lents** (200 ms) : il se retourne au premier mouvement.
+- **Un moteur s'arrête** : chute en à peine plus d'une seconde. Aucun réglage n'y peut rien. C'est la meilleure raison de ne jamais voler au-dessus de quelqu'un.
+> **Ce que le simulateur ne montre pas** : la souplesse du châssis, les vibrations, le retard des capteurs. Avec des gains multipliés par dix, il vole encore très bien. Un vrai drone se mettrait à hurler, puis brûlerait ses moteurs. Un bon simulateur donne une idée, pas une permission.
+? Comment ajouter un parcours ? | Une liste plus longue dans `M`, avec l'instant et la position de chaque point.
+? À toi : remplace l'inclinaison exacte par celle du filtre complémentaire. | Ajoute le gyroscope biaisé et l'accéléromètre de la leçon Capteurs, puis compare l'écart final.
+# projet3 | Cartographie | Projet 3 : photographier un champ
+lead: Treize hectares, une forme quelconque, 2,5 cm par pixel. À quelle hauteur voler, dans quelle direction, avec combien de batteries ?
+but: Planifier une mission photo complète.
+prep: L'énergie, les règles.
+= GSD = \frac{h \times \text{taille d'un pixel}}{f} \qquad \text{pas} = \text{côté de l'image}\times(1 - \text{recouvrement})
+@sim carto
+Le **recouvrement** permet au logiciel de retrouver chaque point sur plusieurs photos, et donc d'en calculer la position en trois dimensions : 75 % dans le sens du vol, 65 % entre les lignes.
+@code projet3_cartographie.py
+## Ce que montre l'essai
+- La direction compte : 9,3 minutes ou 10,8 pour le même champ. **Des lignes longues, donc peu de demi-tours.**
+- À 5 m/s de vent, rien ne change : le drone a de la réserve. À 11 m/s, la mission passe à 16 minutes, et demande deux batteries. **C'est le vent, pas la distance, qui vide la batterie.**
+- Un temps de pose de 1/200 s donne 1,6 pixel de flou. À 1/1000 s, plus de problème.
+- 5 cm par pixel ferait voler à 182 m : interdit en Europe sans autorisation.
+? Deux fois plus de détail, combien de temps en plus ? | Hauteur divisée par deux, lignes deux fois plus serrées : à peu près deux fois plus de vol, et quatre fois plus de photos.
+? Comment caler la carte au centimètre ? | Des cibles au sol mesurées avec précision, ou un drone équipé de RTK.
+@part Réviser | Pour l'examen et pour plus tard.
+# examen | Examen corrigé | Un sujet d'examen, corrigé
+lead: Un drone d'inspection. Cherche avant d'ouvrir.
+but: Enchaîner les méthodes du cours.
+prep: Toutes les leçons.
+## Le sujet
+Quadrirotor de 2 kg, hélices de 13 pouces (0,33 m), batterie 6S 8 Ah, rendement global de 55 % par rapport à la puissance idéale, $\rho = 1{,}225$ kg/m³.
+? 1. Poussée par hélice en vol sur place ? | $2\times9{,}81/4 = 4{,}9$ N.
+? 2. Puissance idéale par hélice ? | $A = 0{,}0855$ m². $4{,}9^{1{,}5}/\sqrt{2\times1{,}225\times0{,}0855} = 23{,}7$ W.
+? 3. Puissance électrique totale ? | $4\times23{,}7/0{,}55 = 172$ W.
+? 4. Énergie et autonomie, avec 80 % utilisables ? | $22{,}2\times8 = 178$ Wh. $142/172 = 50$ min en théorie, 35 à 40 en mission.
+? 5. Poussée maximale 1,1 kg par moteur. Rapport poussée/poids ? | $4{,}4/2 = 2{,}2$ : correct.
+? 6. On ajoute 500 g. Nouvelle puissance ? | $(2{,}5/2)^{1{,}5} = 1{,}4$ : 240 W.
+? 7. L'accéléromètre indique 5° au point fixe, pourtant le drone est droit. Cause ? | Mauvais étalonnage, ou accélération. Au sol, étalonner sur une surface plane.
+? 8. Il dérive avec le vent malgré le mode « maintien de position ». Deux causes ? | GNSS médiocre, ou inclinaison maximale atteinte : vent trop fort.
+? 9. Le drone se retourne dès le décollage. Trois vérifications ? | Ordre des moteurs, sens de rotation, hélices montées à l'endroit. Et l'orientation de la carte.
+? 10. Télécommande perdue derrière un bâtiment. Que doit-il faire ? | Attendre quelques secondes, monter à l'altitude de retour, puis revenir. Cette altitude doit dépasser le bâtiment.
+# memo | Formulaire | Formulaire et glossaire
+lead: L'essentiel, sur une page.
+but: Retrouver une formule ou une vérification en dix secondes.
+prep: Rien.
+## Formules
+@table Sujet | Formule
+Poussée | $C_T\rho n^2D^4$
+Puissance | $C_P\rho n^3D^5$
+Puissance idéale | $T^{1{,}5}/\sqrt{2\rho A}$
+Vitesse à vide | $KV\times U$
+Énergie | $3{,}7\times S\times Ah$ en Wh
+Incliné, altitude tenue | $T = mg/\cos\theta$
+Accélération | $g\tan\theta$
+Filtre complémentaire | $\alpha = \tau/(\tau+dt)$
+Taille du pixel au sol | $h\,p/f$
+@end
+## Avant chaque vol
+@table Vérifier | Détail
+Autorisation, zone, météo | Vent, pluie, visibilité
+Hélices | Serrées, sans fissure, du bon côté
+Batterie | Pleine, sanglée, non gonflée
+GNSS | Assez de satellites, point de départ enregistré
+Retour automatique | Altitude réglée
+Espace | Personne à moins de 30 m
+@end
+## Glossaire
+@table Mot | Sens | En anglais
+Roulis, tangage, lacet | Les trois rotations | roll, pitch, yaw
+Variateur | Alimente le moteur | ESC
+Centrale inertielle | Gyroscope et accéléromètre | IMU
+Vol sur place | Stationnaire | hover
+Mélangeur | Ordres vers moteurs | mixer
+Retour au départ | Automatisme de secours | return to launch
+Vue directe | Le pilote voit le drone | VLOS
+Barrière virtuelle | Limite de zone | geofence
+Nacelle | Support stabilisé | gimbal
+@end
